@@ -4,6 +4,8 @@
 
 **When.** Whenever the threshold is larger than the capacity and the queue fills. The capacity is the requested one rounded up to a power of two. `Integer.MAX_VALUE` as "no limit" is affected. Single-threaded and deterministic.
 
+**Upstream PR.** [JCTools/JCTools#440](https://github.com/JCTools/JCTools/pull/440), from the fix branch below.
+
 **Affected versions.** jctools-core and jctools-core-jdk11 4.0.7 (run), and `master` at 8b7fb37 (run).
 
 **Fix.** Branch [`fix/mpsc-offer-below-threshold-capacity`](https://github.com/richdougherty/jctools/tree/fix/mpsc-offer-below-threshold-capacity), one commit on `master` 8b7fb37:
