@@ -1,0 +1,156 @@
+diff --git a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/BaseSpscLinkedVarHandleArrayQueue.java b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/BaseSpscLinkedVarHandleArrayQueue.java
+index 66850b9..5d5781c 100644
+--- a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/BaseSpscLinkedVarHandleArrayQueue.java
++++ b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/BaseSpscLinkedVarHandleArrayQueue.java
+@@ -375,8 +375,10 @@ abstract class BaseSpscLinkedVarHandleArrayQueue<E> extends BaseSpscLinkedVarHan
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -456,8 +458,8 @@ abstract class BaseSpscLinkedVarHandleArrayQueue<E> extends BaseSpscLinkedVarHan
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
+diff --git a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/BaseSpscLinkedVarHandleUnpaddedArrayQueue.java b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/BaseSpscLinkedVarHandleUnpaddedArrayQueue.java
+index e144b78..ff6cfa5 100644
+--- a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/BaseSpscLinkedVarHandleUnpaddedArrayQueue.java
++++ b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/BaseSpscLinkedVarHandleUnpaddedArrayQueue.java
+@@ -343,8 +343,10 @@ abstract class BaseSpscLinkedVarHandleUnpaddedArrayQueue<E> extends BaseSpscLink
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -424,8 +426,8 @@ abstract class BaseSpscLinkedVarHandleUnpaddedArrayQueue<E> extends BaseSpscLink
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/BaseSpscLinkedArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/BaseSpscLinkedArrayQueue.java
+index 358d0ec..e59e511 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/BaseSpscLinkedArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/BaseSpscLinkedArrayQueue.java
+@@ -334,8 +334,10 @@ abstract class BaseSpscLinkedArrayQueue<E> extends BaseSpscLinkedArrayQueueProdu
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -415,8 +417,8 @@ abstract class BaseSpscLinkedArrayQueue<E> extends BaseSpscLinkedArrayQueueProdu
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/atomic/BaseSpscLinkedAtomicArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/atomic/BaseSpscLinkedAtomicArrayQueue.java
+index 68a28e2..d658a66 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/atomic/BaseSpscLinkedAtomicArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/atomic/BaseSpscLinkedAtomicArrayQueue.java
+@@ -358,8 +358,10 @@ abstract class BaseSpscLinkedAtomicArrayQueue<E> extends BaseSpscLinkedAtomicArr
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -439,8 +441,8 @@ abstract class BaseSpscLinkedAtomicArrayQueue<E> extends BaseSpscLinkedAtomicArr
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/BaseSpscLinkedAtomicUnpaddedArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/BaseSpscLinkedAtomicUnpaddedArrayQueue.java
+index 3762b31..8d54363 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/BaseSpscLinkedAtomicUnpaddedArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/BaseSpscLinkedAtomicUnpaddedArrayQueue.java
+@@ -326,8 +326,10 @@ abstract class BaseSpscLinkedAtomicUnpaddedArrayQueue<E> extends BaseSpscLinkedA
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -407,8 +409,8 @@ abstract class BaseSpscLinkedAtomicUnpaddedArrayQueue<E> extends BaseSpscLinkedA
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/unpadded/BaseSpscLinkedUnpaddedArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/unpadded/BaseSpscLinkedUnpaddedArrayQueue.java
+index 3221e7d..e1f8751 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/unpadded/BaseSpscLinkedUnpaddedArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/unpadded/BaseSpscLinkedUnpaddedArrayQueue.java
+@@ -328,8 +328,10 @@ abstract class BaseSpscLinkedUnpaddedArrayQueue<E> extends BaseSpscLinkedUnpadde
+         boolean isNextBuffer = e == JUMP;
+         if (null != e && !isNextBuffer)
+         {
+-            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
++            // Free the slot before publishing the index: SpscGrowableArrayQueue's producer, once in its
++            // max size buffer, writes up to consumerIndex + capacity - 1 (this slot) without checking it.
+             soRefElement(buffer, offset, null);
++            soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+             return (E) e;
+         }
+         else if (isNextBuffer)
+@@ -409,8 +411,8 @@ abstract class BaseSpscLinkedUnpaddedArrayQueue<E> extends BaseSpscLinkedUnpadde
+         }
+         else
+         {
++            soRefElement(nextBuffer, offset, null);// slot first, then index: see poll()
+             soConsumerIndex(index + 1);// this ensures correctness on 32bit platforms
+-            soRefElement(nextBuffer, offset, null);
+             return n;
+         }
+     }
