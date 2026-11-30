@@ -420,7 +420,12 @@ public class NonBlockingHashMapLong<TypeV>
     // Non-atomic clear, preserving existing large arrays
     public void clear(boolean large)
     {         // Smack a new empty table down
-        _chm.clear();
+        // Finish any table copy first: its new table already holds keys from the table we
+        // clear here, and the next operation that helps the copy would promote it.
+        CHM topchm;
+        while ((topchm = _chm)._newchm != null)
+            topchm.help_copy_impl(true);
+        topchm.clear();
         CAS(_val_1_offset, _val_1, TOMBSTONE);
     }
 

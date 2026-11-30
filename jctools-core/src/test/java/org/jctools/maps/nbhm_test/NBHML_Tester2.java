@@ -155,6 +155,31 @@ public class NBHML_Tester2
 
 
     @Test
+    public void testClearLargeDuringResize()
+    {
+        // A put that doubles the table leaves the copy to the new table pending.
+        for (int cnt : new int[] {2048, 4096})
+        {
+            NonBlockingHashMapLong<String> map = new NonBlockingHashMapLong<>();
+            for (long i = 1; i <= cnt; i++)
+            {
+                map.put(i, "v" + i);
+            }
+            map.clear(true);
+            assertThat(map.size(), is(0));
+            int iterated = 0;
+            for (long key : map.keySetLong())
+            {
+                iterated++;
+            }
+            assertThat("keys iterated after clear(true)", iterated, is(0));
+            assertThat("size after clear(true) and an iteration", map.size(), is(0));
+            assertThat(map.get(1L), nullValue());
+            assertThat(map.get((long) cnt), nullValue());
+        }
+    }
+
+    @Test
     public void testIteration()
     {
         assertTrue(_nbhml.isEmpty());
