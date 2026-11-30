@@ -1,0 +1,9 @@
+NBHMLong key 5: replace(k, equal-but-not-same "v1", "v2") returned true, map now v2
+NBHMLong key 5: remove(k, equal-but-not-same "v2") returned true, containsKey now false
+NBHMLong key 5 as ConcurrentMap<Long,Integer>: replace(k, 1000, 1001) returned true, map now 1001
+NBHMLong key 0: replace(k, equal-but-not-same "v1", "v2") returned true, map now v2
+NBHMLong key 0: remove(k, equal-but-not-same "v2") returned true, containsKey now false
+NBHMLong key 0 as ConcurrentMap<Long,Integer>: replace(k, 1000, 1001) returned true, map now 1001
+NBHMLong entrySet().remove(Map.entry(5L, "v")) returned true, containsKey(5) now false
+NBHM control: replace returned true, remove returned true
+counter loop: one increment intended, value went 1000 -> 1001 in 1 attempts
