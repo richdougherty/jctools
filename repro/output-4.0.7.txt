@@ -1,0 +1,4 @@
+2000 puts (copy pending: false), clear(true): size 0, isEmpty true, get(1) null; then keySetLong() iterates 0; afterwards size 0, get(1) null, get(2000) null
+2048 puts (copy pending: true), clear(true): size 0, isEmpty true, get(1) null; then keySetLong() iterates 0; afterwards size 2048, get(1) v1, get(2048) v2048
+4096 puts (copy pending: true), clear(true): size 0, isEmpty true, get(1) null; then keySetLong() iterates 0; afterwards size 4096, get(1) v1, get(4096) v4096
+sequential puts 1..1000000: a copy is pending after 1013 of them (right after each doubling, 2048 4096-4098 8192-8198 ...)
