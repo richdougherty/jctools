@@ -1,0 +1,4 @@
+round 6370: 1 removed elements present again; size()=1 iterated=2
+round 7762: 1 removed elements present again; size()=1 iterated=2
+round 8385: 1 removed elements present again; size()=1 iterated=2
+rounds=13148 roundsWithResurrection=6 resurrectedElements=6 sizeMismatchRounds=6

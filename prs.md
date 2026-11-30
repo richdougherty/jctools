@@ -1,0 +1,50 @@
+# PR: Copy each word once in NonBlockingSetInt resizes
+
+Branch: [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects) in richdougherty/jctools, based on JCTools `master` at 8b7fb37. Target: `JCTools/JCTools` `master`.
+
+## Title
+
+Copy each word once in NonBlockingSetInt resizes
+
+## Description
+
+During a resize, a helper that was delayed in `help_copy_impl` can write a word's old bits into the new bit vector after the copy finished and a `remove()` cleared them. The removed elements come back, and `size()` disagrees with iteration. See <issue link>.
+
+**Change.**
+- In `NBSI.help_copy_impl`, the thread whose CAS freezes an old word copies it, alone: it ORs the bits into the new word, then marks the old word "immutable, empty" with a volatile store.
+- Threads that find the word already frozen wait, yielding, until it reads "immutable, empty".
+- The state machine comment and the class Javadoc ("non-blocking") are updated to match.
+- Add `nbsi_tester.testRemovedStaysRemovedDuringResize`. For up to 10 s, one thread adds an out-of-range element (a resize) while another removes one element from each of 64 words. It checks that every element whose `remove()` returned `true` is absent.
+
+Trade-off: resizing is no longer lock-free. If the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait until it runs again. A lock-free alternative needs an "uncopied" marker in the new vector that is distinct from 0. That is a bigger change; I can try it if you prefer.
+
+**Testing.**
+- The new test fails on `master` in 10 of 10 runs (for example `round 42562: 961 is back after remove() returned true`), and passes in 20 of 20 runs with the fix.
+- The existing `testConcurrentSimple` failed once in those 10 runs on `master` ("concurrent size=0") and never in the 20 with the fix. It is likely the same bug.
+- The standalone reproducer: 6 resurrections in 13,148 rounds on 4.0.7, and 0 in 38,448 (a 90 s run) with the fix.
+- `mvn test -pl jctools-build,jctools-core,jctools-core-jdk11`: see CHECKS.md on `finding/0322`.
+
+Fixes #<issue>
+
+## Commit message (as on the branch)
+
+```
+Copy each word once in NonBlockingSetInt resizes
+
+While the bit vector grows, any thread that helps the copy could copy a
+word: it froze the old word, read its bits, and CASed them into the new
+word if the new word was still 0. But 0 also means "copied, then emptied
+by remove()". A helper that froze the word and was delayed before its
+CAS could write the stale bits back after another helper had finished
+the copy and a remove had cleared the new word. The removed elements
+came back: contains(i) was true after remove(i) returned true and no add,
+and size() disagreed with iteration.
+
+Let only the thread whose CAS froze the word copy it: it ORs the bits
+into the new word and then marks the old word as copied. Other threads
+that meet a frozen word wait until it is marked copied.
+
+This is no longer lock-free: if the copying thread is descheduled
+between freezing the word and marking it copied, threads that need that
+word wait for it. The class Javadoc now says so.
+```
