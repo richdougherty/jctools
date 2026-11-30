@@ -1,0 +1,162 @@
+diff --git a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueue.java b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueue.java
+index a9d8691..6ab4588 100644
+--- a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueue.java
++++ b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueue.java
+@@ -281,6 +281,8 @@ public class MpscVarHandleArrayQueue<E> extends MpscVarHandleArrayQueueL3Pad<E>
+ 
+         final long mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -289,11 +291,11 @@ public class MpscVarHandleArrayQueue<E> extends MpscVarHandleArrayQueueL3Pad<E>
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }
+diff --git a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/MpscVarHandleUnpaddedArrayQueue.java b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/MpscVarHandleUnpaddedArrayQueue.java
+index 5d6a72e..0a9fc81 100644
+--- a/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/MpscVarHandleUnpaddedArrayQueue.java
++++ b/jctools-core-jdk11/src/main/java/org/jctools/queues/varhandle/unpadded/MpscVarHandleUnpaddedArrayQueue.java
+@@ -215,6 +215,8 @@ public class MpscVarHandleUnpaddedArrayQueue<E> extends MpscVarHandleUnpaddedArr
+ 
+         final long mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -223,11 +225,11 @@ public class MpscVarHandleUnpaddedArrayQueue<E> extends MpscVarHandleUnpaddedArr
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/MpscArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/MpscArrayQueue.java
+index ee77822..eafd68a 100755
+--- a/jctools-core/src/main/java/org/jctools/queues/MpscArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/MpscArrayQueue.java
+@@ -228,6 +228,8 @@ public class MpscArrayQueue<E> extends MpscArrayQueueL3Pad<E> implements OfferIf
+ 
+         final long mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -236,11 +238,11 @@ public class MpscArrayQueue<E> extends MpscArrayQueueL3Pad<E> implements OfferIf
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/atomic/MpscAtomicArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/atomic/MpscAtomicArrayQueue.java
+index d053740..47b92e5 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/atomic/MpscAtomicArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/atomic/MpscAtomicArrayQueue.java
+@@ -256,6 +256,8 @@ public class MpscAtomicArrayQueue<E> extends MpscAtomicArrayQueueL3Pad<E> implem
+ 
+         final int mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -264,11 +266,11 @@ public class MpscAtomicArrayQueue<E> extends MpscAtomicArrayQueueL3Pad<E> implem
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/MpscAtomicUnpaddedArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/MpscAtomicUnpaddedArrayQueue.java
+index 2f62c73..a26fe8c 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/MpscAtomicUnpaddedArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/atomic/unpadded/MpscAtomicUnpaddedArrayQueue.java
+@@ -190,6 +190,8 @@ public class MpscAtomicUnpaddedArrayQueue<E> extends MpscAtomicUnpaddedArrayQueu
+ 
+         final int mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -198,11 +200,11 @@ public class MpscAtomicUnpaddedArrayQueue<E> extends MpscAtomicUnpaddedArrayQueu
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }
+diff --git a/jctools-core/src/main/java/org/jctools/queues/unpadded/MpscUnpaddedArrayQueue.java b/jctools-core/src/main/java/org/jctools/queues/unpadded/MpscUnpaddedArrayQueue.java
+index fafa096..f29762c 100644
+--- a/jctools-core/src/main/java/org/jctools/queues/unpadded/MpscUnpaddedArrayQueue.java
++++ b/jctools-core/src/main/java/org/jctools/queues/unpadded/MpscUnpaddedArrayQueue.java
+@@ -191,6 +191,8 @@ public class MpscUnpaddedArrayQueue<E> extends MpscUnpaddedArrayQueueL3Pad<E> im
+ 
+         final long mask = this.mask;
+         final long capacity = mask + 1;
++        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
++        final long limit = Math.min(threshold, capacity);
+ 
+         long producerLimit = lvProducerLimit();
+         long pIndex;
+@@ -199,11 +201,11 @@ public class MpscUnpaddedArrayQueue<E> extends MpscUnpaddedArrayQueueL3Pad<E> im
+             pIndex = lvProducerIndex();
+             long available = producerLimit - pIndex;
+             long size = capacity - available;
+-            if (size >= threshold)
++            if (size >= limit)
+             {
+                 final long cIndex = lvConsumerIndex();
+                 size = pIndex - cIndex;
+-                if (size >= threshold)
++                if (size >= limit)
+                 {
+                     return false; // the size exceeds threshold
+                 }

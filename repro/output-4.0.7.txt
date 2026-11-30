@@ -1,0 +1,12 @@
+Note: ThresholdProbe.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+MpscArrayQueue capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, true, true, true]; relaxedPoll got [5, 6, 7, 4]; then poll() still spinning after 1000 ms
+MpscAtomicArrayQueue capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, true, true, true]; relaxedPoll got [5, 6, 7, 4]; then poll() still spinning after 1000 ms
+MpscUnpaddedArrayQueue capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, true, true, true]; relaxedPoll got [5, 6, 7, 4]; then poll() still spinning after 1000 ms
+MpscAtomicUnpaddedArrayQueue capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, true, true, true]; relaxedPoll got [5, 6, 7, 4]; then poll() still spinning after 1000 ms
+varhandle.MpscVarHandleArrayQueue (jctools-core-jdk11) capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, true, true, true]; relaxedPoll got [5, 6, 7, 4]; then poll() still spinning after 1000 ms
+control MpscBlockingConsumerArrayQueue capacity 4, offered 1..7 with threshold 8: offer results [true, true, true, true, false, false, false]; relaxedPoll got [1, 2, 3, 4]; then poll() returned null
+MpscBlockingConsumerArrayQueue(4), 6 x offerIfBelowThreshold(e, 100): 4 accepted
+MpscBlockingConsumerArrayQueue(4), 6 x offerIfBelowThreshold(e, 1073741824): 0 accepted
+MpscBlockingConsumerArrayQueue(4), 6 x offerIfBelowThreshold(e, 2147483647): 0 accepted
+MpscArrayQueue(4), 10 x offerIfBelowThreshold(e, MAX_VALUE): 10 accepted, size() 4, relaxedPoll got [8, 9, 6, 7]; then poll() still spinning after 1000 ms

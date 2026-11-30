@@ -1,0 +1,113 @@
+diff --git a/jctools-core-jdk11/src/test/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueueOfferWithThresholdTest.java b/jctools-core-jdk11/src/test/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueueOfferWithThresholdTest.java
+new file mode 100644
+index 0000000..f021d50
+--- /dev/null
++++ b/jctools-core-jdk11/src/test/java/org/jctools/queues/varhandle/MpscVarHandleArrayQueueOfferWithThresholdTest.java
+@@ -0,0 +1,47 @@
++package org.jctools.queues.varhandle;
++
++import org.jctools.queues.varhandle.unpadded.MpscVarHandleUnpaddedArrayQueue;
++import org.junit.Assert;
++import org.junit.Test;
++
++public class MpscVarHandleArrayQueueOfferWithThresholdTest
++{
++    @Test
++    public void testOfferWithThresholdAboveCapacity()
++    {
++        final MpscVarHandleArrayQueue<Integer> q = new MpscVarHandleArrayQueue<Integer>(4);
++        int i;
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertTrue(q.offerIfBelowThreshold(i, 8));
++        }
++        // The queue is full: a threshold above the capacity must not overwrite elements not consumed yet.
++        Assert.assertFalse(q.offerIfBelowThreshold(i, 8));
++        Assert.assertFalse(q.offerIfBelowThreshold(i, Integer.MAX_VALUE));
++        Assert.assertEquals(4, q.size());
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertEquals(Integer.valueOf(i), q.poll());
++        }
++        Assert.assertNull(q.poll());
++    }
++
++    @Test
++    public void testOfferWithThresholdAboveCapacityUnpadded()
++    {
++        final MpscVarHandleUnpaddedArrayQueue<Integer> q = new MpscVarHandleUnpaddedArrayQueue<Integer>(4);
++        int i;
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertTrue(q.offerIfBelowThreshold(i, 8));
++        }
++        Assert.assertFalse(q.offerIfBelowThreshold(i, 8));
++        Assert.assertFalse(q.offerIfBelowThreshold(i, Integer.MAX_VALUE));
++        Assert.assertEquals(4, q.size());
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertEquals(Integer.valueOf(i), q.poll());
++        }
++        Assert.assertNull(q.poll());
++    }
++}
+diff --git a/jctools-core/src/test/java/org/jctools/queues/QueueSanityTestMpscArrayExtended.java b/jctools-core/src/test/java/org/jctools/queues/QueueSanityTestMpscArrayExtended.java
+index 69ebeb0..13bfcbe 100644
+--- a/jctools-core/src/test/java/org/jctools/queues/QueueSanityTestMpscArrayExtended.java
++++ b/jctools-core/src/test/java/org/jctools/queues/QueueSanityTestMpscArrayExtended.java
+@@ -33,6 +33,26 @@ public class QueueSanityTestMpscArrayExtended
+         Assert.assertTrue(queue.offerIfBelowThreshold(i, 16));
+     }
+ 
++    @Test
++    public void testOfferWithThresholdAboveCapacity()
++    {
++        final MpscArrayQueue<Integer> q = new MpscArrayQueue<Integer>(4);
++        int i;
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertTrue(q.offerIfBelowThreshold(i, 8));
++        }
++        // The queue is full: a threshold above the capacity must not overwrite elements not consumed yet.
++        Assert.assertFalse(q.offerIfBelowThreshold(i, 8));
++        Assert.assertFalse(q.offerIfBelowThreshold(i, Integer.MAX_VALUE));
++        Assert.assertEquals(4, q.size());
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertEquals(Integer.valueOf(i), q.poll());
++        }
++        Assert.assertNull(q.poll());
++    }
++
+     @Test
+     public void testOfferPollSemantics() throws Exception
+     {
+diff --git a/jctools-core/src/test/java/org/jctools/queues/atomic/MpscAtomicArrayQueueOfferWithThresholdTest.java b/jctools-core/src/test/java/org/jctools/queues/atomic/MpscAtomicArrayQueueOfferWithThresholdTest.java
+index cdafda1..c0f4192 100644
+--- a/jctools-core/src/test/java/org/jctools/queues/atomic/MpscAtomicArrayQueueOfferWithThresholdTest.java
++++ b/jctools-core/src/test/java/org/jctools/queues/atomic/MpscAtomicArrayQueueOfferWithThresholdTest.java
+@@ -35,4 +35,24 @@ public class MpscAtomicArrayQueueOfferWithThresholdTest
+         Assert.assertTrue(this.queue.offerIfBelowThreshold(i, 9));
+         Assert.assertTrue(this.queue.offerIfBelowThreshold(i, 16));
+     }
++
++    @Test
++    public void testOfferWithThresholdAboveCapacity()
++    {
++        final MpscAtomicArrayQueue<Integer> q = new MpscAtomicArrayQueue<Integer>(4);
++        int i;
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertTrue(q.offerIfBelowThreshold(i, 8));
++        }
++        // The queue is full: a threshold above the capacity must not overwrite elements not consumed yet.
++        Assert.assertFalse(q.offerIfBelowThreshold(i, 8));
++        Assert.assertFalse(q.offerIfBelowThreshold(i, Integer.MAX_VALUE));
++        Assert.assertEquals(4, q.size());
++        for (i = 0; i < 4; ++i)
++        {
++            Assert.assertEquals(Integer.valueOf(i), q.poll());
++        }
++        Assert.assertNull(q.poll());
++    }
+ }
