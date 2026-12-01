@@ -1,3 +1,5 @@
+<!-- Filed as JCTools/JCTools#442 (2026-12-01). -->
+
 # MpscArrayQueue.offerIfBelowThreshold with a threshold above the capacity overwrites elements, then poll() spins for ever
 
 ## Summary
