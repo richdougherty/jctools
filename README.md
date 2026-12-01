@@ -6,10 +6,11 @@
 
 **Affected versions.** jctools-core and jctools-core-jdk11 4.0.7 (run) and `master` at 8b7fb37 (run).
 
-**Fix.** Branch [`fix/spsc-growable-lost-element`](https://github.com/richdougherty/jctools/tree/fix/spsc-growable-lost-element), one commit on `master` 8b7fb37:
+**Fix.** Branch [`fix/spsc-growable-lost-element`](https://github.com/richdougherty/jctools/tree/fix/spsc-growable-lost-element), two commits on `master` 8b7fb37:
 
 - `BaseSpscLinkedArrayQueue.poll()` and `newBufferPoll()` null the slot before they publish the consumer index, and the generated copies are regenerated.
-- New test `QueueSanityTestSpscGrowableExtended.testNoElementLostWhenConsumerEntersMaxBuffer`.
+- New test `QueueSanityTestSpscGrowableExtended.testNoElementLostWhenConsumerEntersMaxBuffer` (a stress test).
+- Second commit: a jcstress test, `SpscGrowableArrayQueueMaxBufferTest` in `jctools-concurrency-test`. It fails in every configuration on `master` and passes with the fix ([CHECKS.md](CHECKS.md)).
 
 ## Files
 

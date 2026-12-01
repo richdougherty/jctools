@@ -4,7 +4,7 @@ Run 2026-11-30 on OpenJDK 21.0.13, Maven 3.9.11, 4 cores, x86-64 Linux. `mvn` wa
 
 ## Fix branch
 
-`fix/spsc-growable-lost-element` (`fd09a6b`, one commit on `master` `8b7fb37`).
+`fix/spsc-growable-lost-element`: `fd09a6b` (the fix and a JUnit stress test, on `master` `8b7fb37`), then `94dfd8f` (a jcstress test, below).
 
 | | result |
 |---|---|
@@ -17,6 +17,18 @@ Run 2026-11-30 on OpenJDK 21.0.13, Maven 3.9.11, 4 cores, x86-64 Linux. `mvn` wa
 | `*Spsc*` in `jctools-core` and `jctools-core-jdk11`, with the fix | core 2,397 run, 0 failures, 228 skipped; jdk11 696 run, 0 failures, 86 skipped |
 
 The new test is a stress test: 2 s per queue form, with one reused producer thread.
+
+## jcstress test (second commit, `94dfd8f`), run 2026-12-01
+
+`SpscGrowableArrayQueueMaxBufferTest` in `jctools-concurrency-test` (Unsafe and `atomic` forms): a full `(8, 16)` queue with the consumer 8 behind; one actor polls once, the other offers 9; then every accepted element must drain in order. Built with `mvn package -pl jctools-concurrency-test -am -DskipTests` and run with `java -jar jctools-concurrency-test/target/concurrency-test.jar -t SpscGrowableArrayQueueMaxBufferTest` (`jcstress.yml` runs the whole jar).
+
+| | Unsafe | atomic |
+|---|---|---|
+| `master` `8b7fb37` + the test, `-m quick` | **FAILED** in 14 of 14 configurations: 4,088 forbidden `9, 0` (element lost) of 47.3 M | **FAILED** in 14 of 14: 1,703 forbidden of 42.7 M |
+| fix branch, `-m quick` (35 s) | OK in 14 of 14 | OK in 14 of 14 |
+| fix branch, default mode (3.5 min) | OK in 34 of 34, 667 M samples | OK in 34 of 34, 572 M samples |
+
+`mvn spotless:check -pl jctools-concurrency-test`: pass. The `varhandle` forms are not covered: `jctools-concurrency-test` depends on `jctools-core` only.
 
 ## Whole suite
 
@@ -43,4 +55,4 @@ Earlier runs on 4.0.7: 12 of 30,000 queues (Unsafe), 12 of 15,000 (`atomic`), 30
 
 - The whole suite on this branch alone: it was run on the four branches merged, and the tests near the change were run on this branch.
 - JDK 8 or 11 (the build targets Java 8; only JDK 21 was used).
-- jcstress, and any other machine or architecture.
+- jcstress on any other machine or architecture (x86-64 only).
