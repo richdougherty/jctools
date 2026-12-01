@@ -22,7 +22,6 @@ import java.lang.reflect.Field;
 import java.util.AbstractSet;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.jctools.util.RangeUtil;
 
 /**
@@ -282,8 +281,11 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
         }
 
         // --- Resize
-        // The New Table, only set once to non-zero during a resize.
-        // Must be atomically set.
+        // The New Table, only set once to non-null during a resize.  It is set,
+        // by CAS, to a complete copy of this table, built after every word of
+        // this table has been made immutable.  So the new table never needs words
+        // copied into it once it is shared, and a thread that falls behind cannot
+        // write old bits into it.
         private NBSI _new;
         private static final long _new_offset = fieldOffset(NBSI.class, "_new");
 
@@ -292,9 +294,10 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             return UNSAFE.compareAndSwapObject(this, _new_offset, null, nnn);
         }
 
-        private transient final AtomicInteger _copyIdx;   // Used to count bits started copying
-        private transient final AtomicInteger _copyDone;  // Used to count words copied in a resize operation
-        private transient final int _sum_bits_length; // Sum of all nested _bits.lengths
+        private NBSI getNewVolatile()
+        {
+            return (NBSI) UNSAFE.getObjectVolatile(this, _new_offset);
+        }
 
         private static final long mask(int i)
         {
@@ -315,14 +318,33 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             super();
             _non_blocking_set_int = nonb;
             _size = ctr;
-            _copyIdx = ctr == null ? null : new AtomicInteger();
-            _copyDone = ctr == null ? null : new AtomicInteger();
             // The main array of bits
             _bits = new long[(int) (((long) max_elem + 63) >>> 6)];
             // Every 64th bit is moved off to it's own subarray, so that the
             // sign-bit is free for other purposes
             _nbsi64 = ((max_elem + 1) >>> 6) == 0 ? null : new NBSI((max_elem + 1) >>> 6, null, null);
-            _sum_bits_length = _bits.length + (_nbsi64 == null ? 0 : _nbsi64._sum_bits_length);
+        }
+
+        // A table twice the size of 'old', holding a copy of its bits.  Every
+        // word of 'old', at every nesting level, must be immutable already.
+        // The copy is made in the constructor, so any thread that sees the new
+        // table also sees the copied bits.
+        private NBSI(NBSI old)
+        {
+            this((old._bits.length << 6) << 1, old._size, old._non_blocking_set_int);
+            NBSI src = old;
+            NBSI dst = this;
+            while (src != null)
+            {
+                for (int w = 0; w < src._bits.length; w++)
+                {
+                    long bits = UNSAFE.getLongVolatile(src._bits, rawIndex(src._bits, w));
+                    assert bits < 0;
+                    dst._bits[w] = bits & ~mask(63);
+                }
+                src = src._nbsi64;
+                dst = dst._nbsi64;
+            }
         }
 
         // Lower-case 'int' versions - no autoboxing, very fast.
@@ -332,8 +354,7 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             // Check for out-of-range for the current size bit vector.
             // If so we need to grow the bit vector.
             if ((i >> 6) >= _bits.length)
-                return install_larger_new_bits(i). // Install larger pile-o-bits (duh)
-                    help_copy().add(i);              // Finally, add to the new table
+                return resize().add(i); // Grow, then add to the new table
 
             // Handle every 64th bit via using a nested array
             NBSI nbsi = this;         // The bit array being added into
@@ -350,8 +371,8 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             {
                 old = nbsi._bits[j >> 6]; // Read old bits
                 if (old < 0)           // Not mutable?
-                    // Not mutable: finish copy of word, and retry on copied word
-                    return help_copy_impl(i).help_copy().add(i);
+                    // Not mutable: a resize is under way; finish it and retry in the new table
+                    return resize().add(i);
                 if ((old & mask) != 0) return false; // Bit is already set?
             }
             while (!nbsi.CAS(j >> 6, old, old | mask));
@@ -362,7 +383,7 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
         public boolean remove(final int i)
         {
             if ((i >> 6) >= _bits.length) // Out of bounds?  Not in this array!
-                return _new != null && help_copy().remove(i);
+                return _new != null && resize().remove(i);
 
             // Handle every 64th bit via using a nested array
             NBSI nbsi = this;         // The bit array being added into
@@ -379,8 +400,8 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             {
                 old = nbsi._bits[j >> 6]; // Read old bits
                 if (old < 0)           // Not mutable?
-                    // Not mutable: finish copy of word, and retry on copied word
-                    return help_copy_impl(i).help_copy().remove(i);
+                    // Not mutable: a resize is under way; finish it and retry in the new table
+                    return resize().remove(i);
                 if ((old & mask) == 0) return false; // Bit is already clear?
             }
             while (!nbsi.CAS(j >> 6, old, old & ~mask));
@@ -391,7 +412,7 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
         public boolean contains(final int i)
         {
             if ((i >> 6) >= _bits.length) // Out of bounds?  Not in this array!
-                return _new != null && help_copy().contains(i);
+                return _new != null && resize().contains(i);
 
             // Handle every 64th bit via using a nested array
             NBSI nbsi = this;         // The bit array being added into
@@ -405,8 +426,8 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             final long mask = mask(j);
             long old = nbsi._bits[j >> 6]; // Read old bits
             if (old < 0)             // Not mutable?
-                // Not mutable: finish copy of word, and retry on copied word
-                return help_copy_impl(i).help_copy().contains(i);
+                // Not mutable: a resize is under way; finish it and retry in the new table
+                return resize().contains(i);
             // Yes mutable: test & return bit
             return (old & mask) != 0;
         }
@@ -416,117 +437,52 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             return (int) _size.get();
         }
 
-        // Must grow the current array to hold an element of size i
-        private NBSI install_larger_new_bits(final int i)
+        // Grow this table, or help another thread grow it, and return the larger
+        // table.  Lock-free: no step waits for another thread.
+        // (1) Make every word of this table immutable (set the sign bit), so no
+        //     add or remove can change it any more.
+        // (2) Unless another thread has done so already, build a complete copy
+        //     in a new, larger table, and CAS it into _new.  Every copy is the
+        //     same, so it does not matter whose CAS wins; the copies that lose
+        //     are dropped.
+        // (3) Promote the new table to the top level.
+        // Each thread that meets the resize does (1) and maybe (2) for the whole
+        // table, so a resize costs work in proportion to the table size in each
+        // thread that takes part.
+        private NBSI resize()
         {
-            if (_new == null)
+            NBSI nnn = getNewVolatile();
+            if (nnn == null)
             {
-                // Grow by powers of 2, to avoid minor grow-by-1's.
-                // Note: must grow by exact powers-of-2 or the by-64-bit trick doesn't work right
-                int sz = (_bits.length << 6) << 1;
-                // CAS to install a new larger size.  Did it work?  Did it fail?  We
-                // don't know and don't care.  Only One can be installed, so if
-                // another thread installed a too-small size, we can't help it - we
-                // must simply install our new larger size as a nested-resize table.
-                CAS_new(new NBSI(sz, _size, _non_blocking_set_int));
-            }
-            // Return self for 'fluid' programming style
-            return this;
-        }
-
-        // Help any top-level NBSI to copy until completed.
-        // Always return the _new version of *this* NBSI, in case we're nested.
-        private NBSI help_copy()
-        {
-            // Pick some words to help with - but only help copy the top-level NBSI.
-            // Nested NBSI waits until the top is done before we start helping.
-            NBSI top_nbsi = _non_blocking_set_int._nbsi;
-            final int HELP = 8;       // Tuning number: how much copy pain are we willing to inflict?
-            // We "help" by forcing individual bit indices to copy.  However, bits
-            // come in lumps of 64 per word, so we just advance the bit counter by 64's.
-            int idx = top_nbsi._copyIdx.getAndAdd(64 * HELP);
-            for (int i = 0; i < HELP; i++)
-            {
-                int j = idx + i * 64;
-                j %= (top_nbsi._bits.length << 6); // Limit, wrap to array size; means we retry indices
-                top_nbsi.help_copy_impl(j);
-                top_nbsi.help_copy_impl(j + 63); // Also force the nested-by-64 bit
-            }
-
-            // Top level guy ready to promote?
-            // Note: WE may not be the top-level guy!
-            if (top_nbsi._copyDone.get() == top_nbsi._sum_bits_length)
-                // One shot CAS to promote - it may fail since we are racing; others
-                // may promote as well
-                if (_non_blocking_set_int.CAS_nbsi(top_nbsi, top_nbsi._new))
-            {
-                //System.out.println("Promote at top level to size "+(_non_blocking_set_int._nbsi._bits.length<<6));
-            }
-
-            // Return the new bitvector for 'fluid' programming style
-            return _new;
-        }
-
-        // Help copy this one word.  State Machine.
-        // (1) If not "made immutable" in the old array, set the sign bit to make
-        //     it immutable.
-        // (2) If non-zero in old array & zero in new, CAS new from 0 to copy-of-old
-        // (3) If non-zero in old array & non-zero in new, CAS old to zero
-        // (4) Zero in old, new is valid
-        // At this point, old should be immutable-zero & new has a copy of bits
-        private NBSI help_copy_impl(int i)
-        {
-            // Handle every 64th bit via using a nested array
-            NBSI old = this;          // The bit array being copied from
-            NBSI nnn = _new;          // The bit array being copied to
-            if (nnn == null) return this; // Promoted already
-            int j = i;                // The bit index being added
-            while ((j & 63) == 63)
-            {   // Bit 64? (low 6 bits are all set)
-                old = old._nbsi64;      // Recurse
-                nnn = nnn._nbsi64;      // Recurse
-                j = j >> 6;               // Strip off low 6 bits (all set)
-            }
-
-            // Transit from state 1: word is not immutable yet
-            // Immutable is in bit 63, the sign bit.
-            long bits = old._bits[j >> 6];
-            while (bits >= 0)
-            {      // Still in state (1)?
-                long oldbits = bits;
-                bits |= mask(63);       // Target state of bits: sign-bit means immutable
-                if (old.CAS(j >> 6, oldbits, bits))
+                freeze();
+                nnn = getNewVolatile();
+                if (nnn == null)
                 {
-                    if (oldbits == 0) _copyDone.addAndGet(1);
-                    break;                // Success - old array word is now immutable
+                    CAS_new(new NBSI(this));
+                    nnn = getNewVolatile();
                 }
-                bits = old._bits[j >> 6]; // Retry if CAS failed
             }
+            // Promote, one step at a time, while the top-level table has a
+            // complete new table.  A failed CAS means another thread promoted
+            // (or cleared the set) first.
+            NBSI top;
+            while ((top = _non_blocking_set_int._nbsi)._new != null)
+                _non_blocking_set_int.CAS_nbsi(top, top._new);
+            return nnn;
+        }
 
-            // Transit from state 2: non-zero in old and zero in new
-            if (bits != mask(63))
-            {  // Non-zero in old?
-                long new_bits = nnn._bits[j >> 6];
-                if (new_bits == 0)
-                {   // New array is still zero
-                    new_bits = bits & ~mask(63); // Desired new value: a mutable copy of bits
-                    // One-shot CAS attempt, no loop, from 0 to non-zero.
-                    // If it fails, somebody else did the copy for us
-                    if (!nnn.CAS(j >> 6, 0, new_bits))
-                        new_bits = nnn._bits[j >> 6]; // Since it failed, get the new value
-                    assert new_bits != 0;
+        // Make every word, at every nesting level, immutable: set the sign bit.
+        private void freeze()
+        {
+            for (NBSI x = this; x != null; x = x._nbsi64)
+            {
+                for (int w = 0; w < x._bits.length; w++)
+                {
+                    long bits = x._bits[w];
+                    while (bits >= 0 && !x.CAS(w, bits, bits | mask(63)))
+                        bits = x._bits[w];
                 }
-
-                // Transit from state 3: non-zero in old and non-zero in new
-                // One-shot CAS attempt, no loop, from non-zero to 0 (but immutable)
-                if (old.CAS(j >> 6, bits, mask(63)))
-                    _copyDone.addAndGet(1); // One more word finished copying
             }
-
-            // Now in state 4: zero (and immutable) in old
-
-            // Return the self bitvector for 'fluid' programming style
-            return this;
         }
 
         private void print(int d, String msg)
@@ -557,8 +513,6 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
                 System.out.println();
             }
 
-            if (_copyIdx.get() != 0 || _copyDone.get() != 0)
-                print(d, "_copyIdx=" + _copyIdx.get() + " _copyDone=" + _copyDone.get() + " _words_to_cpy=" + _sum_bits_length);
             if (_new != null)
             {
                 print(d, "__has_new - ");
