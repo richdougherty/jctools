@@ -25,21 +25,16 @@ This is an alternative to <other PR link>, which keeps the per-word copy but let
 
 **Trade-off.** The cost of a resize moves. Before, it was spread over later operations, 8 words per call. Now the thread that builds the copy does the whole table at once, and every thread that meets the resize makes one pass to freeze it. The other PR keeps the incremental copy but can make a thread wait, without limit, for one that was descheduled (or for good, if that thread died) while copying a word.
 
-Copies built per resize, adding 0..20,000,000 to a new set 10 times (190 resizes), JDK 21, 4 cores:
+**Choosing between this PR and <other PR link>.** Timings (median of 12 JVM runs; JDK 21, 4 cores; adding 0..19,999,999 to a new set; details and raw results in CHECKS.md on `finding/0322`):
 
-| threads | first commit only (each thread builds) | with the second commit |
-|---|---|---|
-| 2 | 1.63 (82 MB dropped) | 1.00 (0) |
-| 4 | 2.56 (248 MB dropped) | 1.00 (0) |
-| 8 | 2.48 (383 MB dropped) | 1.00 (0) |
+| threads | master | per-word fix | lock-free (1st commit) | lock-free (both commits) |
+|---|---|---|---|---|
+| 1 | 372 ms | 374 ms | 358 ms | 361 ms |
+| 4 | 387 ms | 175 ms | 117 ms | 114 ms |
+| 8 (twice the cores) | 173 ms | 215 ms | 127 ms | 132 ms (3 of 12 runs 246–274 ms) |
+| `add`s over 1 ms, 4 threads | 15 | 7 | 51 | 45 |
 
-Timings for the same test (best of the last 5 of 10 rounds). Every version, master included, sometimes runs 2 to 3 times slower in a whole JVM run, so these are the typical runs:
-
-| | master | other PR | this PR |
-|---|---|---|---|
-| 1 thread | 372 ms | 373 ms | 366 ms |
-| 4 threads | 376 ms | 151 ms | about 100 to 117 ms |
-| slowest single `add`, 1 thread | 2.8 ms | 2.6 ms | 6.3 ms |
+The per-word fix keeps resizes incremental (fewer slow `add`s) but can block on a stalled copier; the lock-free one is faster with 4 or more threads and never blocks, with more `add`s over 1 ms. The lock-free PR's second commit removes dropped copies (2.5 to 1.00 per resize with 4 to 8 threads) but can wait for a descheduled builder when there are more threads than cores; it can be dropped if you prefer.
 
 **Testing.**
 - The new test fails on `master` (see the other PR) and passes with this change: `nbsi_tester` 8 of 8, on each commit.

@@ -41,15 +41,33 @@ Copies built per resize (`Dup`: adding 0..20,000,000 to a new set 10 times, 190 
 
 `COPY_PATIENCE` was chosen from 2^16 (1.07 to 1.09 copies per resize, run while the machine was busy), 2^18 (1.03) and 2^20 (1.00 to 1.01). 2^20 idle checks with a yield every 64 took 7 to 14 ms on this machine.
 
-Timings (`Grow`, best of the last 5 of 10 rounds; `MaxLat`, slowest single `add`, 1 thread), JDK 21, 4 cores, machine idle:
+### Timings, re-run 2026-12-01 for choosing between the fixes
 
-| | master | `fix/nbsi-stale-copy-resurrects` | `d494965` | `72427d9` |
+Each cell: the median of 12 JVM runs (each run: the median of the last 5 of 10 rounds), then the range. JDK 21, 4 cores, `-Xms3g -Xmx3g -XX:+AlwaysPreTouch`, versions interleaved run by run. The test adds 0..19,999,999 to a new set, striped over the threads (`repro/bench/`: `Thru`, `Lat`, `retime.sh`, and the raw results).
+
+| threads | master | per-word fix (`fix/nbsi-stale-copy-resurrects`) | lock-free, first commit only (`d494965`) | lock-free, both commits (`72427d9`) |
 |---|---|---|---|---|
-| 1 thread | 372 ms | 373 ms | 356 ms | 366 ms |
-| 4 threads | 376 ms | 151 ms | 117 ms | 114 to 117 ms, but 340 ms in some JVM runs |
-| slowest single `add` | 2.8 ms | 2.6 ms | 5.3 ms | 6.3 ms |
+| 1 | 372 ms (354–396) | 374 ms (358–408) | 358 ms (342–385) | 361 ms (345–420) |
+| 2 | 521 ms (238–582) | 529 ms (236–676) | 518 ms (489–554) | 503 ms (484–572) |
+| 4 | 387 ms (152–440) | 175 ms (153–419) | 117 ms (100–368) | 114 ms (106–386) |
+| 8 (twice the cores) | 173 ms (156–256) | 215 ms (162–300) | 127 ms (101–136) | 132 ms (102–274) |
 
-The timings are bimodal for every version: five JVM runs each (2 and 4 threads) gave, for `d494965`, 183 to 195 ms and once 404 ms with 2 threads; for `72427d9`, 186 to 225 ms and once 485 ms with 2 threads, and 101 to 117 ms or 340 to 347 ms with 4 threads. These runs don't show whether waiting makes the slow runs more frequent.
+Every version has some whole runs about 2 to 3 times slower than its median, master included (with 2 and 4 threads, master and the per-word fix are split between a fast and a slow mode), so compare medians and ranges, not single runs. With 8 threads on 4 cores, the first lock-free commit alone had no slow runs, while 3 of 12 runs with both commits took 246–274 ms: when the builder is descheduled, the waiting threads wait out their patience instead of copying.
+
+Per-`add` latency (`Lat`, 6 JVM runs, the 5 measured rounds of each; median over runs):
+
+| threads | | master | per-word fix | lock-free, first commit | lock-free, both commits |
+|---|---|---|---|---|---|
+| 1 | slowest `add` | 6.6 ms | 3.0 ms | 3.7 ms | 4.0 ms |
+| 1 | `add`s over 1 ms | 12 | 8 | 21 | 23 |
+| 4 | slowest `add` | 4.9 ms | 5.8 ms | 6.9 ms | 9.6 ms |
+| 4 | `add`s over 1 ms | 15 | 7 | 51 | 45 |
+| 8 | slowest `add` | 24 ms | 16 ms | 20 ms | 19 ms |
+| 8 | `add`s over 1 ms | 1,601 | 1,618 | 1,352 | 1,657 |
+
+Copies built per resize (2, 4 and 8 threads): the first lock-free commit alone 1.6 to 2.6 (82 to 383 MB of dropped copies per 10 rounds), both commits 1.00, the other versions 1 by construction.
+
+How to read it: the per-word fix keeps resizes incremental, so fewer `add`s take over 1 ms (about 7 to 8 against 20 to 50), but it is slower with 4 or more threads and a stalled copier can block others without limit. The lock-free versions are faster with 4 or more threads and never wait without limit, at the cost of more `add`s over 1 ms (each resize is one O(size) step). Between the two lock-free variants: the second commit removes the dropped copies, but with more threads than cores it sometimes loses time waiting for a descheduled builder.
 
 ## Whole suite
 

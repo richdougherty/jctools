@@ -20,6 +20,17 @@ During a resize, a helper that was delayed in `help_copy_impl` can write a word'
 
 Trade-off: resizing is no longer lock-free. If the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait until it runs again. <other PR link> is a lock-free alternative: it freezes the whole old table, builds a complete copy and CASes it in, at the cost of more work per resize. Please pick whichever you prefer.
 
+**Choosing between this PR and <other PR link>.** Timings (median of 12 JVM runs; JDK 21, 4 cores; adding 0..19,999,999 to a new set; details and raw results in CHECKS.md on `finding/0322`):
+
+| threads | master | per-word fix | lock-free (1st commit) | lock-free (both commits) |
+|---|---|---|---|---|
+| 1 | 372 ms | 374 ms | 358 ms | 361 ms |
+| 4 | 387 ms | 175 ms | 117 ms | 114 ms |
+| 8 (twice the cores) | 173 ms | 215 ms | 127 ms | 132 ms (3 of 12 runs 246–274 ms) |
+| `add`s over 1 ms, 4 threads | 15 | 7 | 51 | 45 |
+
+The per-word fix keeps resizes incremental (fewer slow `add`s) but can block on a stalled copier; the lock-free one is faster with 4 or more threads and never blocks, with more `add`s over 1 ms. The lock-free PR's second commit removes dropped copies (2.5 to 1.00 per resize with 4 to 8 threads) but can wait for a descheduled builder when there are more threads than cores; it can be dropped if you prefer.
+
 **Testing.**
 - The new test fails on `master` in 10 of 10 runs (for example `round 42562: 961 is back after remove() returned true`), and passes in 20 of 20 runs with the fix.
 - The existing `testConcurrentSimple` failed once in those 10 runs on `master` ("concurrent size=0") and never in the 20 with the fix. It is likely the same bug.

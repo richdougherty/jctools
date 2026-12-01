@@ -18,6 +18,7 @@
 | [issue.md](issue.md) | the issue text |
 | [prs.md](prs.md) | the PR for the per-word fix: title, description and commit message |
 | [prs-lock-free.md](prs-lock-free.md) | the PR for the lock-free fix |
+| [repro/bench/](repro/bench/) | the timing programs used to compare the fixes (`Thru`, `Lat`, `retime.sh`) and their raw results |
 | [CHECKS.md](CHECKS.md) | what was run, with commits and results |
 | [repro/](repro/) | `NbsiResurrectStress.java` (JCTools only), `run.sh`, `fix.diff`, `test.diff`, and the output on 4.0.7 and with the fix |
 
