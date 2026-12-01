@@ -299,6 +299,24 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             return (NBSI) UNSAFE.getObjectVolatile(this, _new_offset);
         }
 
+        // Set to 1, once, by the first thread to start building the copy for
+        // _new.  Other threads then wait for that copy, while it makes
+        // progress, rather than build their own straight away.
+        private volatile int _building;
+        private static final long _building_offset = fieldOffset(NBSI.class, "_building");
+        // Words of this table copied so far by the claiming builder, updated
+        // every COPY_PROGRESS_STEP words.  Waiting threads watch it.
+        private volatile int _copyProgress;
+        private static final int COPY_PROGRESS_STEP = 1024;
+        // How many times a waiting thread sees no progress before it builds its
+        // own copy: a few milliseconds, yielding every 64 checks.
+        private static final int COPY_PATIENCE = 1 << 20;
+
+        private boolean claimBuild()
+        {
+            return _building == 0 && UNSAFE.compareAndSwapInt(this, _building_offset, 0, 1);
+        }
+
         private static final long mask(int i)
         {
             return 1L << (i & 63);
@@ -329,11 +347,14 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
         // word of 'old', at every nesting level, must be immutable already.
         // The copy is made in the constructor, so any thread that sees the new
         // table also sees the copied bits.
-        private NBSI(NBSI old)
+        private NBSI(NBSI old, boolean reportProgress)
         {
             this((old._bits.length << 6) << 1, old._size, old._non_blocking_set_int);
+            if (reportProgress)
+                old._copyProgress = -1; // The new arrays are allocated
             NBSI src = old;
             NBSI dst = this;
+            int copied = 0;
             while (src != null)
             {
                 for (int w = 0; w < src._bits.length; w++)
@@ -341,10 +362,40 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
                     long bits = UNSAFE.getLongVolatile(src._bits, rawIndex(src._bits, w));
                     assert bits < 0;
                     dst._bits[w] = bits & ~mask(63);
+                    if (reportProgress && (++copied % COPY_PROGRESS_STEP) == 0)
+                        old._copyProgress = copied;
                 }
                 src = src._nbsi64;
                 dst = dst._nbsi64;
             }
+        }
+
+        // Wait for the claiming builder's copy while it makes progress.  Returns
+        // the copy, or null if the builder stopped making progress for a while
+        // (it may be descheduled), so the caller builds its own instead.
+        private NBSI awaitBuilder()
+        {
+            NBSI nnn;
+            int seen = _copyProgress;
+            int idle = 0;
+            while ((nnn = getNewVolatile()) == null)
+            {
+                int progress = _copyProgress;
+                if (progress != seen)
+                {
+                    seen = progress;
+                    idle = 0;
+                }
+                else if (++idle >= COPY_PATIENCE)
+                {
+                    return null;
+                }
+                else if ((idle & 63) == 0)
+                {
+                    Thread.yield(); // Let the builder run if it is waiting for a CPU
+                }
+            }
+            return nnn;
         }
 
         // Lower-case 'int' versions - no autoboxing, very fast.
@@ -444,11 +495,15 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
         // (2) Unless another thread has done so already, build a complete copy
         //     in a new, larger table, and CAS it into _new.  Every copy is the
         //     same, so it does not matter whose CAS wins; the copies that lose
-        //     are dropped.
+        //     are dropped.  To avoid building copies that will be dropped, the
+        //     first thread claims the build and reports its progress, and the
+        //     others wait for its copy while that progress advances.  If it
+        //     stops advancing for a while (the builder is stalled), they build
+        //     their own, so no thread waits on a stalled one for long.
         // (3) Promote the new table to the top level.
-        // Each thread that meets the resize does (1) and maybe (2) for the whole
-        // table, so a resize costs work in proportion to the table size in each
-        // thread that takes part.
+        // Each thread that meets the resize does (1) for the whole table, so a
+        // resize costs work in proportion to the table size in each thread that
+        // takes part; usually only one of them does (2).
         private NBSI resize()
         {
             NBSI nnn = getNewVolatile();
@@ -456,9 +511,16 @@ public class NonBlockingSetInt extends AbstractSet<Integer> implements Serializa
             {
                 freeze();
                 nnn = getNewVolatile();
+                boolean builder = false;
                 if (nnn == null)
                 {
-                    CAS_new(new NBSI(this));
+                    builder = claimBuild();
+                    if (!builder)
+                        nnn = awaitBuilder(); // Another thread is building the copy
+                }
+                if (nnn == null)
+                {
+                    CAS_new(new NBSI(this, builder));
                     nnn = getNewVolatile();
                 }
             }
