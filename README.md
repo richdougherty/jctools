@@ -6,17 +6,18 @@
 
 **Affected versions.** jctools-core 4.0.7 (run), and `master` at 8b7fb37 (run).
 
-**Fix.** Branch [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects), one commit on `master` 8b7fb37:
+**Fix.** Two alternative branches, each one commit on `master` 8b7fb37 with the same new test (`nbsi_tester.testRemovedStaysRemovedDuringResize`):
 
-- Only the thread that freezes a word copies it, and other threads wait for that copy.
-- New test `nbsi_tester.testRemovedStaysRemovedDuringResize`.
+- [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects): only the thread that freezes a word copies it, and other threads wait for that copy (not lock-free). PR text: [prs.md](prs.md).
+- [`fix/nbsi-resize-lock-free`](https://github.com/richdougherty/jctools/tree/fix/nbsi-resize-lock-free): freeze the whole old table, build a complete copy, CAS it in (lock-free; more work per resize). PR text: [prs-lock-free.md](prs-lock-free.md).
 
 ## Files
 
 | File | What |
 |---|---|
 | [issue.md](issue.md) | the issue text |
-| [prs.md](prs.md) | the PR title, description and commit message |
+| [prs.md](prs.md) | the PR for the per-word fix: title, description and commit message |
+| [prs-lock-free.md](prs-lock-free.md) | the PR for the lock-free fix |
 | [CHECKS.md](CHECKS.md) | what was run, with commits and results |
 | [repro/](repro/) | `NbsiResurrectStress.java` (JCTools only), `run.sh`, `fix.diff`, `test.diff`, and the output on 4.0.7 and with the fix |
 

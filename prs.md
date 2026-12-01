@@ -1,5 +1,7 @@
 # PR: Copy each word once in NonBlockingSetInt resizes
 
+This is the first of two alternative fixes for the same bug; [prs-lock-free.md](prs-lock-free.md) is the other.
+
 Branch: [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects) in richdougherty/jctools, based on JCTools `master` at 8b7fb37. Target: `JCTools/JCTools` `master`.
 
 ## Title
@@ -16,7 +18,7 @@ During a resize, a helper that was delayed in `help_copy_impl` can write a word'
 - The state machine comment and the class Javadoc ("non-blocking") are updated to match.
 - Add `nbsi_tester.testRemovedStaysRemovedDuringResize`. For up to 10 s, one thread adds an out-of-range element (a resize) while another removes one element from each of 64 words. It checks that every element whose `remove()` returned `true` is absent.
 
-Trade-off: resizing is no longer lock-free. If the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait until it runs again. A lock-free alternative needs an "uncopied" marker in the new vector that is distinct from 0. That is a bigger change; I can try it if you prefer.
+Trade-off: resizing is no longer lock-free. If the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait until it runs again. <other PR link> is a lock-free alternative: it freezes the whole old table, builds a complete copy and CASes it in, at the cost of more work per resize. Please pick whichever you prefer.
 
 **Testing.**
 - The new test fails on `master` in 10 of 10 runs (for example `round 42562: 961 is back after remove() returned true`), and passes in 20 of 20 runs with the fix.

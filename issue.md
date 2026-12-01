@@ -46,10 +46,12 @@ Let only the thread whose CAS froze the word copy it:
 - That thread ORs the old bits into the new word, then marks the old word "immutable, empty" with a volatile store.
 - Any other thread that finds the word frozen waits until the old word reads "immutable, empty".
 
-Then no second writer can mistake an emptied new word for an uncopied one. The cost is that resizing is no longer lock-free: if the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait (yielding) until it runs again. The class Javadoc says so. A lock-free fix needs an "uncopied" marker in the new vector that is distinct from 0, which is a larger change.
+Then no second writer can mistake an emptied new word for an uncopied one. The cost is that resizing is no longer lock-free: if the copying thread is descheduled between freezing a word and marking it copied, threads that need that word wait (yielding) until it runs again. The class Javadoc says so. A per-word "uncopied" marker can't make it lock-free: a word holds 63 element bits plus the sign bit, so every value is one the word can also hold later, and a late helper's CAS from the marker could still succeed.
+
+A lock-free alternative: freeze the whole old table, then build the larger table with every bit already copied and CAS it into `_new`. Any thread can do both steps and every copy is the same, so nobody waits, and nothing is written into a shared table late. The cost is that each thread that takes part in a resize does work in proportion to the table size, rather than 8 words per operation.
 
 With the fix: 0 in 38,448 rounds of the reproducer (90 s), and 0 in 8,313 in a 20 s run.
 
-Branch with the fix and a test: [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects). I'm happy to open a PR, or to try the lock-free version if you prefer it.
+Two branches, each with the same new test, so you can compare: [`fix/nbsi-stale-copy-resurrects`](https://github.com/richdougherty/jctools/tree/fix/nbsi-stale-copy-resurrects) (copy each word once; others wait) and [`fix/nbsi-resize-lock-free`](https://github.com/richdougherty/jctools/tree/fix/nbsi-resize-lock-free) (complete copies; lock-free). I've opened a PR for each: <PR links>.
 
 I found this with a deterministic concurrency testing tool I'm building, and I used an AI assistant for the analysis and the write-up. I reproduced it on a real JVM with the stock jar.
