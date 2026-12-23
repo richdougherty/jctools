@@ -12,10 +12,12 @@
  * limitations under the License.
  */
 package org.jctools.queues.varhandle;
+import org.jctools.util.RangeUtil;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import org.jctools.queues.*;
 import static org.jctools.queues.varhandle.VarHandleQueueUtil.*;
+
 
 
 /**
@@ -268,8 +270,9 @@ public class MpscVarHandleArrayQueue<E> extends MpscVarHandleArrayQueueL3Pad<E> 
      * {@link #offer}} if {@link #size()} is less than threshold.
      *
      * @param e         the object to offer onto the queue, not null
-     * @param threshold the maximum allowable size
+     * @param threshold the maximum allowable size, not greater than {@link #capacity()}
      * @return true if the offer is successful, false if queue size exceeds threshold
+     * @throws IllegalArgumentException if threshold is greater than {@link #capacity()}
      * @since 1.0.1
      */
     public boolean offerIfBelowThreshold(final E e, int threshold)
@@ -281,8 +284,7 @@ public class MpscVarHandleArrayQueue<E> extends MpscVarHandleArrayQueueL3Pad<E> 
 
         final long mask = this.mask;
         final long capacity = mask + 1;
-        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
-        final long limit = Math.min(threshold, capacity);
+        RangeUtil.checkLessThanOrEqual(threshold, capacity, "threshold");
 
         long producerLimit = lvProducerLimit();
         long pIndex;
@@ -291,11 +293,11 @@ public class MpscVarHandleArrayQueue<E> extends MpscVarHandleArrayQueueL3Pad<E> 
             pIndex = lvProducerIndex();
             long available = producerLimit - pIndex;
             long size = capacity - available;
-            if (size >= limit)
+            if (size >= threshold)
             {
                 final long cIndex = lvConsumerIndex();
                 size = pIndex - cIndex;
-                if (size >= limit)
+                if (size >= threshold)
                 {
                     return false; // the size exceeds threshold
                 }

@@ -12,9 +12,11 @@
  * limitations under the License.
  */
 package org.jctools.queues.atomic.unpadded;
+import org.jctools.util.RangeUtil;
 import java.util.concurrent.atomic.*;
 import org.jctools.queues.*;
 import static org.jctools.queues.atomic.AtomicQueueUtil.*;
+
 
 
 /**
@@ -177,8 +179,9 @@ public class MpscAtomicUnpaddedArrayQueue<E> extends MpscAtomicUnpaddedArrayQueu
      * {@link #offer}} if {@link #size()} is less than threshold.
      *
      * @param e         the object to offer onto the queue, not null
-     * @param threshold the maximum allowable size
+     * @param threshold the maximum allowable size, not greater than {@link #capacity()}
      * @return true if the offer is successful, false if queue size exceeds threshold
+     * @throws IllegalArgumentException if threshold is greater than {@link #capacity()}
      * @since 1.0.1
      */
     public boolean offerIfBelowThreshold(final E e, int threshold)
@@ -190,8 +193,7 @@ public class MpscAtomicUnpaddedArrayQueue<E> extends MpscAtomicUnpaddedArrayQueu
 
         final int mask = this.mask;
         final long capacity = mask + 1;
-        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
-        final long limit = Math.min(threshold, capacity);
+        RangeUtil.checkLessThanOrEqual(threshold, capacity, "threshold");
 
         long producerLimit = lvProducerLimit();
         long pIndex;
@@ -200,11 +202,11 @@ public class MpscAtomicUnpaddedArrayQueue<E> extends MpscAtomicUnpaddedArrayQueu
             pIndex = lvProducerIndex();
             long available = producerLimit - pIndex;
             long size = capacity - available;
-            if (size >= limit)
+            if (size >= threshold)
             {
                 final long cIndex = lvConsumerIndex();
                 size = pIndex - cIndex;
-                if (size >= limit)
+                if (size >= threshold)
                 {
                     return false; // the size exceeds threshold
                 }
