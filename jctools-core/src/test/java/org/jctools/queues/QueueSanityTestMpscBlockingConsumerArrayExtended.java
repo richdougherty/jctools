@@ -483,6 +483,29 @@ public class QueueSanityTestMpscBlockingConsumerArrayExtended
         Assert.assertTrue(q.offerIfBelowThreshold(i, 16));
     }
 
+    @Test
+    public void testOfferWithThresholdAboveIntShiftRange()
+    {
+        // The threshold is shifted left internally, so thresholds from 1 << 30
+        // up must not overflow and refuse offers to an empty queue.
+        int[] thresholds = {(1 << 30) - 1, 1 << 30, Integer.MAX_VALUE};
+        for (int threshold : thresholds)
+        {
+            MessagePassingBlockingQueue<Object> queue = factory.apply(4);
+            OfferIfBelowThreshold<Object> q = (OfferIfBelowThreshold<Object>) queue;
+            int accepted = 0;
+            for (int i = 0; i < 6; ++i)
+            {
+                if (q.offerIfBelowThreshold(i, threshold))
+                {
+                    accepted++;
+                }
+            }
+            assertEquals("threshold " + threshold, 4, accepted);
+            assertEquals("threshold " + threshold, 4, queue.size());
+        }
+    }
+
     /**
      * This test demonstrates a race where a producer wins the CAS and writes
      * null to blocked, only to have the consumer overwrite its change. To have

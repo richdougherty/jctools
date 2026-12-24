@@ -286,7 +286,8 @@ public class MpscBlockingConsumerArrayQueue<E> extends MpscBlockingConsumerArray
 
         final long mask = this.producerMask;
         final long capacity = mask + 2;
-        threshold = threshold << 1;
+        // shift as a long, so thresholds from 1 << 30 up don't overflow
+        final long shiftedThreshold = ((long) threshold) << 1;
         final E[] buffer = this.producerBuffer;
         long pIndex;
         while (true)
@@ -312,11 +313,11 @@ public class MpscBlockingConsumerArrayQueue<E> extends MpscBlockingConsumerArray
             // sizeEstimate <= size
             final long sizeEstimate = capacity - available;
 
-            if (sizeEstimate >= threshold ||
+            if (sizeEstimate >= shiftedThreshold ||
                 // producerLimit check allows for threshold >= capacity
                 producerLimit <= pIndex)
             {
-                if (!recalculateProducerLimit(pIndex, producerLimit, lvConsumerIndex(), capacity, threshold))
+                if (!recalculateProducerLimit(pIndex, producerLimit, lvConsumerIndex(), capacity, shiftedThreshold))
                 {
                     return false;
                 }
