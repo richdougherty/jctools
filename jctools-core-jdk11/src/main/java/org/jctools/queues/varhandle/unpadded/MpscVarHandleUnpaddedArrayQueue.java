@@ -215,7 +215,6 @@ public class MpscVarHandleUnpaddedArrayQueue<E> extends MpscVarHandleUnpaddedArr
 
         final long mask = this.mask;
         final long capacity = mask + 1;
-        // a threshold above capacity must not let us claim a slot the consumer has not freed yet
         final long limit = Math.min(threshold, capacity);
 
         long producerLimit = lvProducerLimit();

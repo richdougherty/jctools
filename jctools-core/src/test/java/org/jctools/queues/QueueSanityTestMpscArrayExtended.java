@@ -1,20 +1,46 @@
 package org.jctools.queues;
 
+import org.jctools.queues.atomic.MpscAtomicArrayQueue;
+import org.jctools.queues.atomic.unpadded.MpscAtomicUnpaddedArrayQueue;
+import org.jctools.queues.unpadded.MpscUnpaddedArrayQueue;
 import org.jctools.util.TestUtil.Val;
 import org.junit.Assert;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
 
-import java.util.Queue;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntFunction;
 
 import static org.junit.Assert.assertEquals;
 
+@RunWith(Parameterized.class)
 public class QueueSanityTestMpscArrayExtended
 {
+    final IntFunction<MessagePassingQueue<Integer>> factory;
+
+    public QueueSanityTestMpscArrayExtended(IntFunction<MessagePassingQueue<Integer>> factory)
+    {
+        this.factory = factory;
+    }
+
+    @Parameterized.Parameters
+    public static Collection<IntFunction<MessagePassingQueue<Integer>>> parameters()
+    {
+        ArrayList<IntFunction<MessagePassingQueue<Integer>>> list = new ArrayList<>();
+        list.add(MpscArrayQueue::new);
+        list.add(MpscUnpaddedArrayQueue::new);
+        list.add(MpscAtomicArrayQueue::new);
+        list.add(MpscAtomicUnpaddedArrayQueue::new);
+        return list;
+    }
+
     @Test
     public void testOfferWithThreshold()
     {
-        MpscArrayQueue<Integer> queue = new MpscArrayQueue<Integer>(16);
+        OfferIfBelowThreshold<Integer> queue = (OfferIfBelowThreshold<Integer>) factory.apply(16);
         int i;
         for (i = 0; i < 8; ++i)
         {
@@ -34,23 +60,39 @@ public class QueueSanityTestMpscArrayExtended
     }
 
     @Test
+    public void testOfferWithThresholdEqualToCapacity()
+    {
+        assertOffersUpToCapacity(4);
+    }
+
+    @Test
     public void testOfferWithThresholdAboveCapacity()
     {
-        final MpscArrayQueue<Integer> q = new MpscArrayQueue<Integer>(4);
-        int i;
-        for (i = 0; i < 4; ++i)
+        assertOffersUpToCapacity(5);
+        assertOffersUpToCapacity(8);
+        assertOffersUpToCapacity(Integer.MAX_VALUE);
+    }
+
+    private void assertOffersUpToCapacity(int threshold)
+    {
+        MessagePassingQueue<Integer> queue = factory.apply(4);
+        OfferIfBelowThreshold<Integer> q = (OfferIfBelowThreshold<Integer>) queue;
+        for (int i = 0; i < 4; ++i)
         {
-            Assert.assertTrue(q.offerIfBelowThreshold(i, 8));
+            Assert.assertTrue(q.offerIfBelowThreshold(i, threshold));
         }
-        // The queue is full: a threshold above the capacity must not overwrite elements not consumed yet.
-        Assert.assertFalse(q.offerIfBelowThreshold(i, 8));
-        Assert.assertFalse(q.offerIfBelowThreshold(i, Integer.MAX_VALUE));
-        Assert.assertEquals(4, q.size());
-        for (i = 0; i < 4; ++i)
+        Assert.assertFalse(q.offerIfBelowThreshold(4, threshold));
+        assertDrains0To3(queue);
+    }
+
+    private static void assertDrains0To3(MessagePassingQueue<Integer> queue)
+    {
+        assertEquals(4, queue.size());
+        for (int i = 0; i < 4; ++i)
         {
-            Assert.assertEquals(Integer.valueOf(i), q.poll());
+            assertEquals(Integer.valueOf(i), queue.poll());
         }
-        Assert.assertNull(q.poll());
+        Assert.assertNull(queue.poll());
     }
 
     @Test
@@ -58,7 +100,7 @@ public class QueueSanityTestMpscArrayExtended
     {
         final AtomicBoolean stop = new AtomicBoolean();
         final AtomicBoolean consumerLock = new AtomicBoolean(true);
-        final Queue<Integer> q = new MpscArrayQueue<Integer>(2);
+        final MessagePassingQueue<Integer> q = factory.apply(2);
         // fill up the queue
         while (q.offer(1))
         {
